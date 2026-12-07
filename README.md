@@ -53,35 +53,74 @@ Everything is encrypted in the browser before it leaves your device. The server 
 
 ## Quick start
 
+No need to clone the repository. Create a folder with two files:
+
 ```bash
-git clone https://github.com/rusydianaabdullah/larus-vault.git
-cd larus-vault
-cp .env.example .env
+mkdir larus-vault && cd larus-vault
 ```
 
-Edit `.env`:
+**`compose.yml`**
+
+```yaml
+services:
+  vault:
+    image: rusydianaabdullah/larus-vault:latest
+    container_name: larus-vault
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DB_PATH: /data/vault.db
+    volumes:
+      - ./data:/data
+    # Bound to localhost only: put your reverse proxy (nginx/Caddy/Traefik) in front for HTTPS.
+    ports:
+      - "127.0.0.1:${HOST_PORT:-8080}:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    pids_limit: 100
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+```
+
+**`.env`** (generate `DB_KEY` and `SECRET_KEY` with `openssl rand -hex 32` and paste the values in)
 
 ```bash
 APP_URL=https://vault.example.com        # public URL (used for email links and secure cookies)
-DB_KEY=$(openssl rand -hex 32)           # SQLCipher key — back it up separately!
-SECRET_KEY=$(openssl rand -hex 32)       # token signing key
+DB_KEY=<64 hex characters>               # SQLCipher key — back it up separately!
+SECRET_KEY=<64 hex characters>           # token signing key
 ROOT_USERNAME=you@example.com
 ROOT_EMAIL=you@example.com
-# SMTP_* for forgot password and invites (optional)
+# SMTP_* for forgot password and invites (optional, see Configuration)
 ```
 
 Start it:
 
 ```bash
+mkdir -p data && sudo chown 65532:65532 data   # the container runs as non-root user 65532
 docker compose up -d
 docker compose logs vault     # copy the FIRST-TIME SETUP code
 ```
 
-This pulls the prebuilt image [`rusydianaabdullah/larus-vault`](https://hub.docker.com/r/rusydianaabdullah/larus-vault) from Docker Hub (tags: `latest`, `0.1.0`). To build from source instead, run `docker compose up -d --build`.
+The image is [`rusydianaabdullah/larus-vault`](https://hub.docker.com/r/rusydianaabdullah/larus-vault) on Docker Hub (tags: `latest`, `0.1.0`).
 
 Open the site and choose **First-time setup**. Enter the root username, the setup code and a strong password, then store the recovery code somewhere offline.
 
 > ⚠️ If you lose `DB_KEY`, the database can never be opened again. Back up `data/` and `DB_KEY` separately.
+
+### Build from source
+
+```bash
+git clone https://github.com/rusydianaabdullah/larus-vault.git
+cd larus-vault
+cp .env.example .env    # then edit it as above
+docker compose up -d --build
+```
 
 ## Configuration
 
