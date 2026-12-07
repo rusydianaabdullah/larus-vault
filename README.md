@@ -73,9 +73,11 @@ ROOT_EMAIL=you@example.com
 Start it:
 
 ```bash
-docker compose up -d --build
+docker compose up -d
 docker compose logs vault     # copy the FIRST-TIME SETUP code
 ```
+
+This pulls the prebuilt image [`rusydianaabdullah/larus-vault`](https://hub.docker.com/r/rusydianaabdullah/larus-vault) from Docker Hub (tags: `latest`, `0.1.0`). To build from source instead, run `docker compose up -d --build`.
 
 Open the site and choose **First-time setup**. Enter the root username, the setup code and a strong password, then store the recovery code somewhere offline.
 

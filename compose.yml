@@ -1,7 +1,7 @@
 services:
   vault:
     build: .
-    image: larus-vault:latest
+    image: rusydianaabdullah/larus-vault:latest
     container_name: larus-vault
     restart: unless-stopped
     env_file: .env
