@@ -1,0 +1,17 @@
+# Copy to compose.override.yml (gitignored) on the server if you run Traefik in Docker.
+# docker compose merges it automatically.
+services:
+  vault:
+    ports: !reset []
+    networks: [proxy]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      - traefik.http.routers.vault.rule=Host(`vault.example.com`)
+      - traefik.http.routers.vault.entrypoints=websecure
+      - traefik.http.routers.vault.tls.certresolver=letsencrypt
+      - traefik.http.services.vault.loadbalancer.server.port=8080
+
+networks:
+  proxy:
+    external: true

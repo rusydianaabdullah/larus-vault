@@ -1,0 +1,309 @@
+<script>
+  import { app, setVaultState, deleteVault, emptyTrash, toast, ask, bulkVaults } from '../lib/store.svelte.js'
+  import { childrenMap, folderPath } from '../lib/folders.js'
+  import VaultDialog from './VaultDialog.svelte'
+  import Generator from './Generator.svelte'
+  import FolderIcon from './FolderIcon.svelte'
+  import { domainUrl } from '../lib/ui.js'
+
+  let status = $state('active')
+  let query = $state('')
+  let sortKey = $state('name')
+  let sortDir = $state(1)
+  let page = $state(1)
+  let pageSize = $state(Number(localStorage.getItem('lv-pagesize')) || 50)
+  let expanded = $state(new Set(JSON.parse(localStorage.getItem('lv-expanded') || '[]')))
+  let open = $state(null)
+  let showGen = $state(false)
+  let selected = $state(new Set())
+
+  const clone = (v) => (open = { ...$state.snapshot(v), id: undefined, cloneOf: v.id, name: `${v.name} (copy)` })
+
+  const searching = $derived(query.trim().length > 0)
+  const columns = $derived([
+    { key: 'name', label: 'Name' },
+    ...(searching ? [{ key: 'folder', label: 'Folder' }] : []),
+    { key: 'username', label: 'Username', cls: 'hide-sm' },
+    { key: 'domain', label: 'Domain', cls: 'hide-sm' },
+    { key: 'remark', label: 'Remark', cls: 'hide-sm' },
+    { key: 'labels', label: 'Labels' },
+  ])
+
+  const folderIds = $derived(new Set(app.folders.map((f) => f.id)))
+  const vaultRows = $derived(
+    app.vaults.map((v) => ({
+      ...v,
+      folderId: folderIds.has(v.folderId) ? v.folderId : null,
+      folder: v.folderId ? folderPath(app.folders, v.folderId) : '',
+      labels: [...new Set(v.items.map((i) => i.label.trim()).filter(Boolean))].join(', '),
+    })),
+  )
+  const inStatus = (r) => (status === 'trash' ? !!r.deletedAt : !r.deletedAt && (status === 'archived') === !!r.archived)
+  const counts = $derived({
+    active: vaultRows.filter((r) => !r.deletedAt && !r.archived).length,
+    archived: vaultRows.filter((r) => !r.deletedAt && r.archived).length,
+    trash: vaultRows.filter((r) => r.deletedAt).length,
+  })
+  const cmp = (key) => (a, b) => (a[key] || '').localeCompare(b[key] || '', undefined, { sensitivity: 'base', numeric: true }) * sortDir
+
+  // Finder-style list: folders first (always by name), then vaults; children only when expanded.
+  const rows = $derived.by(() => {
+    const visible = vaultRows.filter(inStatus)
+    if (searching) {
+      const q = query.trim().toLowerCase()
+      return visible
+        .filter((r) => [r.name, r.username, r.folder, r.domain, r.remark, r.labels].some((s) => s.toLowerCase().includes(q)))
+        .sort(cmp(sortKey))
+        .map((v) => ({ type: 'vault', depth: 0, v }))
+    }
+    const kids = childrenMap(app.folders)
+    const byFolder = new Map()
+    for (const v of visible) {
+      if (!byFolder.has(v.folderId)) byFolder.set(v.folderId, [])
+      byFolder.get(v.folderId).push(v)
+    }
+    const total = new Map()
+    const countOf = (id, seen = new Set()) => {
+      if (total.has(id)) return total.get(id)
+      if (seen.has(id)) return 0
+      seen.add(id)
+      const n = (byFolder.get(id)?.length || 0) + (kids.get(id) || []).reduce((s, c) => s + countOf(c.id, seen), 0)
+      total.set(id, n)
+      return n
+    }
+    const out = []
+    const seen = new Set()
+    const walk = (parent, depth) => {
+      const folders = [...(kids.get(parent) || [])].sort((a, b) => cmp('name')(a, b) * (sortKey === 'name' ? 1 : sortDir))
+      for (const f of folders) {
+        if (seen.has(f.id)) continue
+        seen.add(f.id)
+        const count = countOf(f.id)
+        if (status !== 'active' && count === 0) continue
+        const isOpen = expanded.has(f.id)
+        out.push({ type: 'folder', depth, f, count, open: isOpen })
+        if (isOpen) walk(f.id, depth + 1)
+      }
+      for (const v of (byFolder.get(parent) || []).sort(cmp(sortKey))) out.push({ type: 'vault', depth, v })
+    }
+    walk(null, 0)
+    return out
+  })
+  const matchingIds = $derived.by(() => {
+    const q = query.trim().toLowerCase()
+    return vaultRows
+      .filter(inStatus)
+      .filter((r) => !q || [r.name, r.username, r.folder, r.domain, r.remark, r.labels].some((s) => s.toLowerCase().includes(q)))
+      .map((r) => r.id)
+  })
+  const selectedIds = $derived(matchingIds.filter((id) => selected.has(id)))
+  const allSelected = $derived(matchingIds.length > 0 && selectedIds.length === matchingIds.length)
+
+  function toggleSel(id) {
+    const next = new Set(selected)
+    next.has(id) ? next.delete(id) : next.add(id)
+    selected = next
+  }
+  const toggleAll = () => (selected = allSelected ? new Set() : new Set(matchingIds))
+
+  async function bulk(kind) {
+    const n = selectedIds.length
+    const spec = {
+      archive: { state: { archived: true }, title: `Archive ${n} vaults?`, message: 'They move to Archived. You can unarchive them any time.', label: 'Archive', done: 'Archived' },
+      unarchive: { state: { archived: false }, title: `Unarchive ${n} vaults?`, message: 'They move back to your active vaults.', label: 'Unarchive', done: 'Unarchived' },
+      trash: { state: { trashed: true }, title: `Move ${n} vaults to trash?`, message: 'You can restore them from Trash.', label: 'Move to trash', done: 'Moved to trash', danger: true },
+      restore: { state: { trashed: false }, title: `Restore ${n} vaults?`, message: 'They move back out of Trash.', label: 'Restore', done: 'Restored' },
+      delete: { state: 'delete', title: `Delete ${n} vaults forever?`, message: 'They will be permanently deleted. This cannot be undone.', label: 'Delete forever', done: 'Deleted', danger: true },
+    }[kind]
+    if (!(await ask({ title: spec.title, message: spec.message, confirmLabel: spec.label, danger: spec.danger }))) return
+    await act(() => bulkVaults(selectedIds, spec.state), `${spec.done} ${n} vaults`)
+    selected = new Set()
+  }
+
+  const pages = $derived(Math.max(1, Math.ceil(rows.length / pageSize)))
+  const visibleRows = $derived(rows.slice((page - 1) * pageSize, page * pageSize))
+  const vaultCount = $derived(rows.filter((r) => r.type === 'vault').length)
+
+  $effect(() => {
+    query, status, pageSize
+    page = 1
+  })
+  $effect(() => {
+    query, status
+    selected = new Set()
+  })
+  $effect(() => {
+    if (page > pages) page = pages
+  })
+  $effect(() => localStorage.setItem('lv-pagesize', String(pageSize)))
+
+  function toggle(id) {
+    const next = new Set(expanded)
+    next.has(id) ? next.delete(id) : next.add(id)
+    expanded = next
+    localStorage.setItem('lv-expanded', JSON.stringify([...next]))
+  }
+  function setAll(on) {
+    expanded = new Set(on ? app.folders.map((f) => f.id) : [])
+    localStorage.setItem('lv-expanded', JSON.stringify([...expanded]))
+  }
+  function sortBy(key) {
+    if (sortKey === key) sortDir = -sortDir
+    else (sortKey = key), (sortDir = 1)
+  }
+
+  async function act(fn, msg) {
+    try {
+      await fn()
+      if (msg) toast(msg)
+    } catch (e) {
+      toast(e.message, 'error')
+    }
+  }
+
+  async function archive(r) {
+    const ok = await ask({
+      title: r.archived ? 'Unarchive vault?' : 'Archive vault?',
+      message: r.archived ? `"${r.name}" moves back to your active vaults.` : `"${r.name}" moves to Archived. You can unarchive it any time.`,
+      confirmLabel: r.archived ? 'Unarchive' : 'Archive',
+    })
+    if (ok) act(() => setVaultState(r.id, { archived: !r.archived }), r.archived ? 'Unarchived' : 'Archived')
+  }
+  async function trash(r) {
+    const ok = await ask({ title: 'Move to trash?', message: `"${r.name}" moves to Trash. You can restore it from there.`, confirmLabel: 'Move to trash', danger: true })
+    if (ok) act(() => setVaultState(r.id, { trashed: true }), 'Moved to trash')
+  }
+  async function destroy(r) {
+    const ok = await ask({ title: 'Delete forever?', message: `"${r.name}" will be permanently deleted. This cannot be undone.`, confirmLabel: 'Delete forever', danger: true })
+    if (ok) act(() => deleteVault(r.id), 'Deleted')
+  }
+  async function empty() {
+    const ok = await ask({ title: 'Empty trash?', message: `All ${counts.trash} vaults in Trash will be permanently deleted. This cannot be undone.`, confirmLabel: 'Empty trash', danger: true })
+    if (ok) act(emptyTrash, 'Trash emptied')
+  }
+</script>
+
+<div class="row" style="padding:8px 0">
+  <div class="row" style="gap:4px">
+    {#each [['active', 'Vaults'], ['archived', 'Archived'], ['trash', 'Trash']] as [key, label]}
+      <button class="btn sm" class:primary={status === key} onclick={() => (status = key)}>{label} <span class="small">({counts[key]})</span></button>
+    {/each}
+  </div>
+  <input class="grow" style="min-width:140px" type="search" placeholder="Quick search…" bind:value={query} />
+  {#if !searching && app.folders.length}
+    <button class="btn icon" title="Expand all" onclick={() => setAll(true)}>⊞</button>
+    <button class="btn icon" title="Collapse all" onclick={() => setAll(false)}>⊟</button>
+  {/if}
+  <button class="btn icon" title="Password generator" onclick={() => (showGen = true)}>⚄</button>
+  {#if status === 'trash'}
+    <button class="btn danger" disabled={!counts.trash} onclick={empty}>Empty trash</button>
+  {:else}
+    <button class="btn primary" onclick={() => (open = {})}>+ New</button>
+  {/if}
+</div>
+
+{#if selectedIds.length}
+  <div class="bulkbar">
+    <b>{selectedIds.length} selected</b>
+    <span class="grow"></span>
+    {#if status === 'active'}
+      <button class="btn sm" onclick={() => bulk('archive')}>⇩ Archive</button>
+      <button class="btn sm danger" onclick={() => bulk('trash')}>🗑 Move to trash</button>
+    {:else if status === 'archived'}
+      <button class="btn sm" onclick={() => bulk('unarchive')}>⇧ Unarchive</button>
+      <button class="btn sm danger" onclick={() => bulk('trash')}>🗑 Move to trash</button>
+    {:else}
+      <button class="btn sm" onclick={() => bulk('restore')}>Restore</button>
+      <button class="btn sm danger" onclick={() => bulk('delete')}>Delete forever</button>
+    {/if}
+    <button class="btn sm" onclick={() => (selected = new Set())}>Clear</button>
+  </div>
+{/if}
+
+<div class="table-wrap">
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th class="sel"><input type="checkbox" title="Select all {matchingIds.length}" checked={allSelected} indeterminate={selectedIds.length > 0 && !allSelected} disabled={!matchingIds.length} onchange={toggleAll} /></th>
+          {#each columns as c}
+            <th class="sortable {c.cls || ''}" onclick={() => sortBy(c.key)}>{c.label} {sortKey === c.key ? (sortDir > 0 ? '▲' : '▼') : ''}</th>
+          {/each}
+          <th style="width:1%"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {#each visibleRows as row (row.type + (row.f?.id ?? row.v.id))}
+          {#if row.type === 'folder'}
+            <tr class="folder" onclick={() => toggle(row.f.id)}>
+              <td class="sel"></td>
+              <td colspan={columns.length}>
+                <span class="name" style="padding-left:{row.depth * 20}px">
+                  <span class="chev" class:open={row.open}>▶</span>
+                  <FolderIcon color={row.f.color} open={row.open} />
+                  <b>{row.f.name}</b>
+                  <span class="small muted">{row.count}</span>
+                </span>
+              </td>
+              <td onclick={(e) => e.stopPropagation()}>
+                {#if status !== 'trash'}<button class="btn sm" title="New vault in this folder" onclick={() => (open = { folderId: row.f.id })}>＋</button>{/if}
+              </td>
+            </tr>
+          {:else}
+            {@const r = row.v}
+            <tr class:picked={selected.has(r.id)} onclick={() => (open = app.vaults.find((v) => v.id === r.id))}>
+              <td class="sel" onclick={(e) => e.stopPropagation()}><input type="checkbox" checked={selected.has(r.id)} onchange={() => toggleSel(r.id)} aria-label="Select {r.name}" /></td>
+              <td><span class="name" style="padding-left:{row.depth * 20 + (searching ? 0 : 18)}px">🔑 <span>{r.name}</span></span></td>
+              {#if searching}<td class="muted small">{r.folder}</td>{/if}
+              <td class="hide-sm mono small">{r.username}</td>
+              <td class="hide-sm">
+                {#if domainUrl(r.domain)}<a class="ext" href={domainUrl(r.domain)} target="_blank" rel="noopener noreferrer" title="Open in new tab" onclick={(e) => e.stopPropagation()}>{r.domain} ↗</a>{:else}<span class="muted">{r.domain}</span>{/if}
+              </td>
+              <td class="hide-sm muted">{r.remark}</td>
+              <td class="small">{r.labels}</td>
+              <td onclick={(e) => e.stopPropagation()}>
+                <div class="row" style="flex-wrap:nowrap;gap:4px">
+                  {#if status === 'trash'}
+                    <button class="btn sm" onclick={() => act(() => setVaultState(r.id, { trashed: false }), 'Restored')}>Restore</button>
+                    <button class="btn sm danger" onclick={() => destroy(r)}>Delete</button>
+                  {:else}
+                    <button class="btn sm" title="Clone" onclick={() => clone(app.vaults.find((v) => v.id === r.id))}>⧉</button>
+                    <button class="btn sm" title={r.archived ? 'Unarchive' : 'Archive'} onclick={() => archive(r)}>{r.archived ? '⇧' : '⇩'}</button>
+                    <button class="btn sm danger" title="Move to trash" onclick={() => trash(r)}>🗑</button>
+                  {/if}
+                </div>
+              </td>
+            </tr>
+          {/if}
+        {:else}
+          <tr><td colspan={columns.length + 2} class="muted" style="text-align:center;padding:24px">Nothing here</td></tr>
+        {/each}
+      </tbody>
+    </table>
+  </div>
+  <div class="table-foot">
+    <span>{vaultCount} vaults{searching ? ' found' : ''} · rows {rows.length ? (page - 1) * pageSize + 1 : 0}–{Math.min(page * pageSize, rows.length)} of {rows.length}</span>
+    <span class="grow"></span>
+    <label class="row" style="flex-direction:row;gap:4px">Rows
+      <select bind:value={pageSize}>{#each [25, 50, 100, 200] as n}<option value={n}>{n}</option>{/each}</select>
+    </label>
+    <button class="btn sm" disabled={page <= 1} onclick={() => (page = 1)}>«</button>
+    <button class="btn sm" disabled={page <= 1} onclick={() => page--}>‹</button>
+    <span>{page} / {pages}</span>
+    <button class="btn sm" disabled={page >= pages} onclick={() => page++}>›</button>
+    <button class="btn sm" disabled={page >= pages} onclick={() => (page = pages)}>»</button>
+  </div>
+</div>
+
+{#if open}{#key open}<VaultDialog vault={open} onclose={() => (open = null)} onclone={clone} />{/key}{/if}
+{#if showGen}<Generator onclose={() => (showGen = false)} />{/if}
+
+<style>
+  .name { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
+  .name > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+  .chev { display: inline-block; width: 12px; font-size: 9px; color: var(--muted); transition: transform 0.12s; }
+  .chev.open { transform: rotate(90deg); }
+  tr.folder td { background: var(--panel); }
+  tr.picked td { background: color-mix(in srgb, var(--accent) 12%, var(--panel)); }
+  tr.folder:hover td { background: var(--panel2); }
+</style>

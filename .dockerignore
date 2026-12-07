@@ -1,0 +1,7 @@
+.env
+data
+web/node_modules
+server/dist
+server/target
+*.md
+.git
