@@ -107,7 +107,7 @@ docker compose up -d
 docker compose logs vault     # copy the FIRST-TIME SETUP code
 ```
 
-The image is [`rusydianaabdullah/larus-vault`](https://hub.docker.com/r/rusydianaabdullah/larus-vault) on Docker Hub (tags: `latest`, `0.1.0`).
+The image is [`rusydianaabdullah/larus-vault`](https://hub.docker.com/r/rusydianaabdullah/larus-vault) on Docker Hub (tags: `latest`, `0.2.0`, `0.1.0`).
 
 Open the site and choose **First-time setup**. Enter the root username, the setup code and a strong password, then store the recovery code somewhere offline.
 
