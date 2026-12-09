@@ -27,6 +27,21 @@
   let busy = $state(false)
   const folderOf = (id) => app.folders.find((f) => f.id === id)
 
+  // Drag-and-drop reordering of additional items; dragging starts only from the handle.
+  let dragArmed = $state(false)
+  let dragFrom = $state(null)
+  let dragOver = $state(null)
+
+  function dropItem(e, to) {
+    e.preventDefault()
+    const from = dragFrom
+    dragFrom = dragOver = null
+    dragArmed = false
+    if (from === null || from === to) return
+    const [moved] = draft.items.splice(from, 1)
+    draft.items.splice(to, 0, moved)
+  }
+
   async function save() {
     if (!draft.name.trim()) return toast('Name is required', 'error')
     busy = true
@@ -88,11 +103,21 @@
   <div>
     <div class="small muted" style="margin-bottom:4px">Additional items</div>
     <table class="items">
-      <thead><tr><th style="width:24%">Label</th><th style="width:26%">Key</th><th>Value</th>{#if editing}<th style="width:34px"></th>{/if}</tr></thead>
+      <thead><tr>{#if editing}<th style="width:22px"></th>{/if}<th style="width:24%">Label</th><th style="width:26%">Key</th><th>Value</th>{#if editing}<th style="width:34px"></th>{/if}</tr></thead>
       <tbody>
         {#each draft.items as item, i (i)}
-          <tr style="cursor:default">
+          <tr
+            style="cursor:default"
+            class:dragging={dragFrom === i}
+            class:over={dragOver === i && dragFrom !== i}
+            draggable={editing && dragArmed}
+            ondragstart={(e) => { dragFrom = i; e.dataTransfer.effectAllowed = 'move' }}
+            ondragover={(e) => { if (dragFrom !== null) { e.preventDefault(); dragOver = i } }}
+            ondrop={(e) => dropItem(e, i)}
+            ondragend={() => { dragFrom = dragOver = null; dragArmed = false }}
+          >
             {#if editing}
+              <td class="handle" title="Drag to reorder" onpointerdown={() => (dragArmed = true)} onpointerup={() => (dragArmed = false)}>⠿</td>
               <td><input bind:value={item.label} placeholder="label" /></td>
               <td><input bind:value={item.key} placeholder="key" autocapitalize="off" /></td>
               <td><SecretValue bind:value={item.value} editable ongenerate={() => (genFor = i)} /></td>
@@ -104,7 +129,7 @@
             {/if}
           </tr>
         {:else}
-          <tr><td colspan="4" class="muted">No items</td></tr>
+          <tr><td colspan="5" class="muted">No items</td></tr>
         {/each}
       </tbody>
     </table>
@@ -140,4 +165,7 @@
 <style>
   .items th, .items td { padding: 3px 4px; max-width: none; }
   .items input { padding: 3px 6px; }
+  .items .handle { cursor: grab; user-select: none; text-align: center; opacity: 0.6; }
+  .items tr.dragging { opacity: 0.4; }
+  .items tr.over td { box-shadow: inset 0 2px 0 var(--accent, #4c8bf5); }
 </style>
