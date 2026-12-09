@@ -87,8 +87,9 @@
 {#if app.toast}<div class="toast {app.toast.kind}">{app.toast.message}</div>{/if}
 
 <style>
-  .topbar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; padding-top: calc(8px + env(safe-area-inset-top)); background: var(--panel); border-bottom: 1px solid var(--line); }
+  .topbar { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 12px; padding-top: calc(8px + env(safe-area-inset-top)); background: var(--panel); border-bottom: 1px solid var(--line); }
   .tab { background: none; border: none; padding: 6px 10px; border-radius: 6px; cursor: pointer; color: var(--muted); }
   .tab.active { color: var(--text); background: var(--panel2); font-weight: 600; }
+  main > :global(*) { min-height: 0; flex-shrink: 1; }
   main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 12px calc(12px + env(safe-area-inset-bottom)); }
 </style>
