@@ -6,7 +6,7 @@
   import NewPassword from './NewPassword.svelte'
   import RecoveryCode from './RecoveryCode.svelte'
   import Modal from './Modal.svelte'
-  import { applyTheme, getTheme } from '../lib/ui.js'
+  import { applyTheme, getTheme, applyFontSize, getFontSize, FONT_MIN, FONT_MAX } from '../lib/ui.js'
 
   let current = $state('')
   let next = $state('')
@@ -21,6 +21,8 @@
 
   let theme = $state(getTheme())
   const setTheme = (t) => applyTheme((theme = t))
+  let fontSize = $state(getFontSize())
+  const setFontSize = (px) => (fontSize = applyFontSize(px))
 
   const fmt = (ts) => new Date(ts * 1000).toLocaleString()
 
@@ -86,6 +88,15 @@
       {/each}
     </div>
   </div>
+  <div class="card row">
+    <h3 class="grow">Font size <span class="small muted">(this device only)</span></h3>
+    <div class="row" style="gap:6px;flex-wrap:nowrap">
+      <button class="btn icon" title="Smaller" aria-label="Smaller font" disabled={fontSize <= FONT_MIN} onclick={() => setFontSize(fontSize - 1)}>−</button>
+      <span class="mono" style="min-width:3ch;text-align:center">{fontSize}</span>
+      <button class="btn icon" title="Larger" aria-label="Larger font" disabled={fontSize >= FONT_MAX} onclick={() => setFontSize(fontSize + 1)}>+</button>
+      <button class="btn sm" disabled={fontSize === 14} onclick={() => setFontSize(14)}>Reset</button>
+    </div>
+  </div>
   <div class="row" style="align-items:stretch">
     <form class="card stack grow" style="min-width:280px;max-width:420px" onsubmit={(e) => e.preventDefault()}>
       <h3>Change password</h3>
@@ -119,10 +130,10 @@
     <h3>Audit log {#if app.user.isRoot}<span class="small muted">(all users)</span>{/if}</h3>
     <div style="max-height:320px;overflow:auto">
       <table>
-        <thead><tr><th>Time</th><th>User</th><th>Action</th><th class="hide-sm">IP</th><th class="hide-sm">Detail</th></tr></thead>
+        <thead><tr><th>Time</th><th>User</th><th>Action</th><th>IP</th><th>Detail</th></tr></thead>
         <tbody>
           {#each audit as a}
-            <tr style="cursor:default"><td class="small">{fmt(a.createdAt)}</td><td>{a.username}</td><td>{a.action}</td><td class="hide-sm mono small">{a.ip}</td><td class="hide-sm small muted">{a.detail}</td></tr>
+            <tr style="cursor:default"><td class="small">{fmt(a.createdAt)}</td><td>{a.username}</td><td>{a.action}</td><td class="mono small">{a.ip}</td><td class="small muted">{a.detail}</td></tr>
           {/each}
         </tbody>
       </table>

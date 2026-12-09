@@ -119,9 +119,9 @@
   .folder-row { border-radius: var(--radius); outline: 2px solid transparent; outline-offset: 2px; }
   .folder-row.over { outline-color: var(--accent); background: var(--panel2); }
   .folder-row.dragging { opacity: 0.45; }
-  .handle { cursor: grab; color: var(--muted); padding: 0 4px; user-select: none; font-size: 18px; line-height: 1; }
+  .handle { cursor: grab; color: var(--muted); padding: 0 4px; user-select: none; font-size:1.286rem; line-height: 1; }
   .handle:active { cursor: grabbing; }
-  .drop-top { border: 2px dashed var(--line); border-radius: var(--radius); padding: 10px; text-align: center; color: var(--muted); font-size: 13px; }
+  .drop-top { border: 2px dashed var(--line); border-radius: var(--radius); padding: 10px; text-align: center; color: var(--muted); font-size:0.929rem; }
   .drop-top.over { border-color: var(--accent); color: var(--accent); }
   .drop-top.disabled { opacity: 0.5; }
 </style>

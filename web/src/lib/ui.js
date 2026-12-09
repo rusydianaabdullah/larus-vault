@@ -10,6 +10,16 @@ export function applyTheme(theme = getTheme()) {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0b1220' : '#f1f5f9')
 }
 
+// Font size: per device, in px of the base size.
+export const FONT_MIN = 11, FONT_MAX = 22
+export const getFontSize = () => Number(localStorage.getItem('lv-font-size')) || 14
+export function applyFontSize(px = getFontSize()) {
+  px = Math.min(FONT_MAX, Math.max(FONT_MIN, px))
+  localStorage.setItem('lv-font-size', String(px))
+  document.documentElement.style.setProperty('--fs', `${px}px`)
+  return px
+}
+
 media.addEventListener('change', () => getTheme() === 'system' && applyTheme('system'))
 
 /** Safe link for a stored domain: only http(s), never javascript: or data: URLs. */

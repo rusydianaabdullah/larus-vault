@@ -23,9 +23,9 @@
   const columns = $derived([
     { key: 'name', label: 'Name' },
     ...(searching ? [{ key: 'folder', label: 'Folder' }] : []),
-    { key: 'username', label: 'Username', cls: 'hide-sm' },
-    { key: 'domain', label: 'Domain', cls: 'hide-sm' },
-    { key: 'remark', label: 'Remark', cls: 'hide-sm' },
+    { key: 'username', label: 'Username' },
+    { key: 'domain', label: 'Domain' },
+    { key: 'remark', label: 'Remark' },
     { key: 'labels', label: 'Labels' },
   ])
 
@@ -241,13 +241,6 @@
   {/if}
 </div>
 
-{#if dragIds}
-  <div class="drop-top" class:over={dropTarget === null} role="region"
-    ondragover={(e) => overTarget(e, null)} ondragleave={() => dropTarget === null && (dropTarget = undefined)} ondrop={(e) => dropOn(e, null)}>
-    Drop here to move {dragIds.length} vault{dragIds.length > 1 ? 's' : ''} to the top level
-  </div>
-{/if}
-
 {#if selectedIds.length}
   <div class="bulkbar">
     <b>{selectedIds.length} selected</b>
@@ -282,7 +275,7 @@
           {#each columns as c}
             <th class="sortable {c.cls || ''}" onclick={() => sortBy(c.key)}>{c.label} {sortKey === c.key ? (sortDir > 0 ? '▲' : '▼') : ''}</th>
           {/each}
-          <th style="width:1%"></th>
+          <th class="actions" style="width:1%"></th>
         </tr>
       </thead>
       <tbody>
@@ -291,7 +284,7 @@
             <tr class="folder" class:over={dropTarget === row.f.id} onclick={() => toggle(row.f.id)}
               ondragover={(e) => overTarget(e, row.f.id)} ondragleave={(e) => !e.currentTarget.contains(e.relatedTarget) && dropTarget === row.f.id && (dropTarget = undefined)} ondrop={(e) => dropOn(e, row.f.id)}>
               <td class="sel"></td>
-              <td colspan={columns.length} class="fill">
+              <td colspan={columns.length}>
                 <span class="name" style="padding-left:{row.depth * 20}px">
                   <span class="chev" class:open={row.open}>▶</span>
                   <FolderIcon color={row.f.color} open={row.open} />
@@ -299,7 +292,7 @@
                   <span class="small muted">{row.count}</span>
                 </span>
               </td>
-              <td onclick={(e) => e.stopPropagation()}>
+              <td class="actions" onclick={(e) => e.stopPropagation()}>
                 {#if status !== 'trash'}<button class="btn sm" title="New vault in this folder" onclick={() => (open = { folderId: row.f.id })}>＋</button>{/if}
               </td>
             </tr>
@@ -308,15 +301,15 @@
             <tr class:picked={selected.has(r.id)} class:dragging={dragIds?.includes(r.id)} draggable={status !== 'trash' && !searching}
               ondragstart={(e) => startDrag(e, r.id)} ondragend={endDrag} onclick={() => (open = app.vaults.find((v) => v.id === r.id))}>
               <td class="sel" onclick={(e) => e.stopPropagation()}><input type="checkbox" checked={selected.has(r.id)} onchange={() => toggleSel(r.id)} aria-label="Select {r.name}" /></td>
-              <td class="fill"><span class="name" style="padding-left:{row.depth * 20 + (searching ? 0 : 18)}px">🔑 <span>{r.name}</span></span></td>
+              <td class="fill name-cell"><span class="name" style="padding-left:{row.depth * 20 + (searching ? 0 : 18)}px">🔑 <span>{r.name}</span></span></td>
               {#if searching}<td class="muted small">{r.folder}</td>{/if}
-              <td class="hide-sm mono small">{r.username}</td>
-              <td class="hide-sm">
+              <td class="mono small">{r.username}</td>
+              <td>
                 {#if domainUrl(r.domain)}<a class="ext" href={domainUrl(r.domain)} target="_blank" rel="noopener noreferrer" title="Open in new tab" onclick={(e) => e.stopPropagation()}>{r.domain} ↗</a>{:else}<span class="muted">{r.domain}</span>{/if}
               </td>
-              <td class="hide-sm muted">{r.remark}</td>
+              <td class="muted">{r.remark}</td>
               <td class="small">{r.labels}</td>
-              <td onclick={(e) => e.stopPropagation()}>
+              <td class="actions" onclick={(e) => e.stopPropagation()}>
                 <div class="row" style="flex-wrap:nowrap;gap:4px">
                   {#if status === 'trash'}
                     <button class="btn sm" onclick={() => act(() => setVaultState(r.id, { trashed: false }), 'Restored')}>Restore</button>
@@ -350,20 +343,29 @@
   </div>
 </div>
 
+{#if dragIds}
+  <div class="drop-top" class:over={dropTarget === null} role="region"
+    ondragover={(e) => overTarget(e, null)} ondragleave={() => dropTarget === null && (dropTarget = undefined)} ondrop={(e) => dropOn(e, null)}>
+    Drop here to move {dragIds.length} vault{dragIds.length > 1 ? 's' : ''} to the top level
+  </div>
+{/if}
+
+{#if selectedIds.length}<div class="bulkbar-space"></div>{/if}
 {#if open}{#key open}<VaultDialog vault={open} onclose={() => (open = null)} onclone={clone} />{/key}{/if}
 {#if showGen}<Generator onclose={() => (showGen = false)} />{/if}
 
 <style>
+  .bulkbar-space { flex: none; height: 64px; }
   .name { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
   .name > :is(span:last-child, b) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .name > :not(:is(span:last-child, b)) { flex: none; }
-  .chev { display: inline-block; width: 12px; font-size: 9px; color: var(--muted); transition: transform 0.12s; }
+  .chev { display: inline-block; width: 12px; font-size:0.643rem; color: var(--muted); transition: transform 0.12s; }
   .chev.open { transform: rotate(90deg); }
   tr.folder td { background: var(--panel); }
   tr.picked td { background: color-mix(in srgb, var(--accent) 12%, var(--panel)); }
   tr.folder:hover td { background: var(--panel2); }
   tr.folder.over td { background: color-mix(in srgb, var(--accent) 22%, var(--panel)); outline: 1px solid var(--accent); }
   tr.dragging td { opacity: 0.45; }
-  .drop-top { border: 2px dashed var(--line); border-radius: var(--radius); padding: 10px; margin-bottom: 8px; text-align: center; color: var(--muted); font-size: 13px; }
+  .drop-top { border: 2px dashed var(--line); border-radius: var(--radius); padding: 10px; margin-top: 8px; text-align: center; color: var(--muted); font-size:0.929rem; }
   .drop-top.over { border-color: var(--accent); color: var(--accent); }
 </style>

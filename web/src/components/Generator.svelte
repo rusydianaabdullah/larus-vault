@@ -16,7 +16,7 @@
 </script>
 
 <Modal title="Password generator" narrow {onclose}>
-  <div class="card mono" style="word-break:break-all;font-size:15px;min-height:44px">{value || '—'}</div>
+  <div class="card mono" style="word-break:break-all;font-size:1.071rem;min-height:44px">{value || '—'}</div>
   <label>Length: {opts.length}
     <input type="range" min="8" max="128" bind:value={opts.length} />
   </label>
