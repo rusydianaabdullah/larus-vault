@@ -1,5 +1,5 @@
 <script>
-  import { app, setVaultState, deleteVault, emptyTrash, toast, ask, bulkVaults } from '../lib/store.svelte.js'
+  import { app, setVaultState, deleteVault, emptyTrash, toast, ask, bulkVaults, copyText } from '../lib/store.svelte.js'
   import { childrenMap, folderPath, flatTree } from '../lib/folders.js'
   import VaultDialog from './VaultDialog.svelte'
   import Generator from './Generator.svelte'
@@ -16,6 +16,21 @@
   let open = $state(null)
   let showGen = $state(false)
   let selected = $state(new Set())
+  // Row action menu, positioned fixed so the scrolling table can't clip it.
+  let menu = $state(null)
+  function openMenu(e, r) {
+    const b = e.currentTarget.getBoundingClientRect()
+    menu = menu?.r.id === r.id ? null : { r, right: innerWidth - b.right, top: b.bottom + 4, up: b.bottom > innerHeight - 160, bottom: innerHeight - b.top + 4 }
+  }
+  function menuDo(fn) {
+    const r = menu.r
+    menu = null
+    fn(r)
+  }
+  const copyPassword = (r) => {
+    const pw = app.vaults.find((v) => v.id === r.id)?.password
+    pw ? copyText(pw) : toast('No password', 'warn')
+  }
 
   const clone = (v) => (open = { ...$state.snapshot(v), id: undefined, cloneOf: v.id, name: `${v.name} (copy)` })
 
@@ -267,7 +282,7 @@
 {/if}
 
 <div class="table-wrap">
-  <div class="table-scroll">
+  <div class="table-scroll" onscroll={() => (menu = null)}>
     <table>
       <thead>
         <tr>
@@ -311,14 +326,7 @@
               <td class="small">{r.labels}</td>
               <td class="actions" onclick={(e) => e.stopPropagation()}>
                 <div class="row" style="flex-wrap:nowrap;gap:4px">
-                  {#if status === 'trash'}
-                    <button class="btn sm" onclick={() => act(() => setVaultState(r.id, { trashed: false }), 'Restored')}>Restore</button>
-                    <button class="btn sm danger" onclick={() => destroy(r)}>Delete</button>
-                  {:else}
-                    <button class="btn sm" title="Clone" onclick={() => clone(app.vaults.find((v) => v.id === r.id))}>⧉</button>
-                    <button class="btn sm" title={r.archived ? 'Unarchive' : 'Archive'} onclick={() => archive(r)}>{r.archived ? '⇧' : '⇩'}</button>
-                    <button class="btn sm danger" title="Move to trash" onclick={() => trash(r)}>🗑</button>
-                  {/if}
+                  <button class="btn sm" title="Actions" aria-label="Actions for {r.name}" aria-haspopup="menu" onclick={(e) => openMenu(e, r)}>⋯</button>
                 </div>
               </td>
             </tr>
@@ -351,10 +359,30 @@
 {/if}
 
 {#if selectedIds.length}<div class="bulkbar-space"></div>{/if}
+{#if menu}
+  <div class="menu-catch" role="presentation" onpointerdown={() => (menu = null)}></div>
+  <div class="menu" role="menu" style="right:{menu.right}px;{menu.up ? `bottom:${menu.bottom}px` : `top:${menu.top}px`}">
+    {#if status === 'trash'}
+      <button role="menuitem" onclick={() => menuDo((r) => act(() => setVaultState(r.id, { trashed: false }), 'Restored'))}>↺ Restore</button>
+      <button role="menuitem" class="danger" onclick={() => menuDo(destroy)}>✕ Delete forever</button>
+    {:else}
+      <button role="menuitem" onclick={() => menuDo(copyPassword)}>⧉ Copy password</button>
+      <button role="menuitem" onclick={() => menuDo(archive)}>{menu.r.archived ? '⇧ Unarchive' : '⇩ Archive'}</button>
+      <button role="menuitem" class="danger" onclick={() => menuDo(trash)}>🗑 Delete</button>
+    {/if}
+  </div>
+{/if}
+<svelte:window onkeydown={(e) => e.key === 'Escape' && (menu = null)} onresize={() => (menu = null)} />
+
 {#if open}{#key open}<VaultDialog vault={open} onclose={() => (open = null)} onclone={clone} />{/key}{/if}
 {#if showGen}<Generator onclose={() => (showGen = false)} />{/if}
 
 <style>
+  .menu-catch { position: fixed; inset: 0; z-index: 60; }
+  .menu { position: fixed; z-index: 61; min-width: 170px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); padding: 4px; display: grid; }
+  .menu button { border: none; background: none; text-align: left; padding: 8px 10px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+  .menu button:hover, .menu button:focus-visible { background: var(--panel2); outline: none; }
+  .menu button.danger { color: var(--danger); }
   .toolbar { padding: 8px 0; flex-wrap: nowrap; overflow-x: auto; flex: none; scrollbar-width: thin; }
   .toolbar > :global(*) { flex-shrink: 0; }
   .toolbar > input { flex-shrink: 1; }
