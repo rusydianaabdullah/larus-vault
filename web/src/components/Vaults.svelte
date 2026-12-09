@@ -222,13 +222,13 @@
   }
 </script>
 
-<div class="row" style="padding:8px 0">
-  <div class="row" style="gap:4px">
+<div class="row toolbar">
+  <div class="row" style="gap:4px;flex-wrap:nowrap;flex:none">
     {#each [['active', 'Vaults'], ['archived', 'Archived'], ['trash', 'Trash']] as [key, label]}
       <button class="btn sm" class:primary={status === key} onclick={() => (status = key)}>{label} <span class="small">({counts[key]})</span></button>
     {/each}
   </div>
-  <input class="grow" style="min-width:140px" type="search" placeholder="Quick search…" bind:value={query} />
+  <input class="grow" style="min-width:160px" type="search" placeholder="Quick search…" bind:value={query} />
   {#if !searching && app.folders.length}
     <button class="btn icon" title="Expand all" onclick={() => setAll(true)}>⊞</button>
     <button class="btn icon" title="Collapse all" onclick={() => setAll(false)}>⊟</button>
@@ -355,6 +355,9 @@
 {#if showGen}<Generator onclose={() => (showGen = false)} />{/if}
 
 <style>
+  .toolbar { padding: 8px 0; flex-wrap: nowrap; overflow-x: auto; flex: none; scrollbar-width: thin; }
+  .toolbar > :global(*) { flex-shrink: 0; }
+  .toolbar > input { flex-shrink: 1; }
   .bulkbar-space { flex: none; height: 64px; }
   .name { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
   .name > :is(span:last-child, b) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
