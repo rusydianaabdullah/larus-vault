@@ -131,6 +131,34 @@
     selected = new Set()
   }
 
+  // Drag vault rows onto a folder row (or the top-level strip). Dragging a selected row carries the whole selection.
+  let dragIds = $state(null)
+  let dropTarget = $state(undefined)
+  function startDrag(e, id) {
+    dragIds = selected.has(id) ? selectedIds : [id]
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', String(id))
+  }
+  function endDrag() {
+    dragIds = null
+    dropTarget = undefined
+  }
+  function overTarget(e, targetId) {
+    if (!dragIds) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'move'
+    dropTarget = targetId
+  }
+  async function dropOn(e, targetId) {
+    e.preventDefault()
+    const ids = dragIds.filter((id) => (vaultRows.find((v) => v.id === id)?.folderId ?? null) !== targetId)
+    endDrag()
+    if (!ids.length) return
+    const where = targetId === null ? 'the top level' : `"${folderPath(app.folders, targetId)}"`
+    await act(() => bulkVaults(ids, { folderId: targetId }), `Moved ${ids.length} vault${ids.length > 1 ? 's' : ''} to ${where}`)
+    selected = new Set()
+  }
+
   const pages = $derived(Math.max(1, Math.ceil(rows.length / pageSize)))
   const visibleRows = $derived(rows.slice((page - 1) * pageSize, page * pageSize))
   const vaultCount = $derived(rows.filter((r) => r.type === 'vault').length)
@@ -213,6 +241,13 @@
   {/if}
 </div>
 
+{#if dragIds}
+  <div class="drop-top" class:over={dropTarget === null} role="region"
+    ondragover={(e) => overTarget(e, null)} ondragleave={() => dropTarget === null && (dropTarget = undefined)} ondrop={(e) => dropOn(e, null)}>
+    Drop here to move {dragIds.length} vault{dragIds.length > 1 ? 's' : ''} to the top level
+  </div>
+{/if}
+
 {#if selectedIds.length}
   <div class="bulkbar">
     <b>{selectedIds.length} selected</b>
@@ -253,7 +288,8 @@
       <tbody>
         {#each visibleRows as row (row.type + (row.f?.id ?? row.v.id))}
           {#if row.type === 'folder'}
-            <tr class="folder" onclick={() => toggle(row.f.id)}>
+            <tr class="folder" class:over={dropTarget === row.f.id} onclick={() => toggle(row.f.id)}
+              ondragover={(e) => overTarget(e, row.f.id)} ondragleave={(e) => !e.currentTarget.contains(e.relatedTarget) && dropTarget === row.f.id && (dropTarget = undefined)} ondrop={(e) => dropOn(e, row.f.id)}>
               <td class="sel"></td>
               <td colspan={columns.length}>
                 <span class="name" style="padding-left:{row.depth * 20}px">
@@ -269,7 +305,8 @@
             </tr>
           {:else}
             {@const r = row.v}
-            <tr class:picked={selected.has(r.id)} onclick={() => (open = app.vaults.find((v) => v.id === r.id))}>
+            <tr class:picked={selected.has(r.id)} class:dragging={dragIds?.includes(r.id)} draggable={status !== 'trash' && !searching}
+              ondragstart={(e) => startDrag(e, r.id)} ondragend={endDrag} onclick={() => (open = app.vaults.find((v) => v.id === r.id))}>
               <td class="sel" onclick={(e) => e.stopPropagation()}><input type="checkbox" checked={selected.has(r.id)} onchange={() => toggleSel(r.id)} aria-label="Select {r.name}" /></td>
               <td><span class="name" style="padding-left:{row.depth * 20 + (searching ? 0 : 18)}px">🔑 <span>{r.name}</span></span></td>
               {#if searching}<td class="muted small">{r.folder}</td>{/if}
@@ -324,4 +361,8 @@
   tr.folder td { background: var(--panel); }
   tr.picked td { background: color-mix(in srgb, var(--accent) 12%, var(--panel)); }
   tr.folder:hover td { background: var(--panel2); }
+  tr.folder.over td { background: color-mix(in srgb, var(--accent) 22%, var(--panel)); outline: 1px solid var(--accent); }
+  tr.dragging td { opacity: 0.45; }
+  .drop-top { border: 2px dashed var(--line); border-radius: var(--radius); padding: 10px; margin-bottom: 8px; text-align: center; color: var(--muted); font-size: 13px; }
+  .drop-top.over { border-color: var(--accent); color: var(--accent); }
 </style>

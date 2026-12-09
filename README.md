@@ -11,7 +11,7 @@ Everything is encrypted in the browser before it leaves your device. The server 
 - Finder-style list: folders come first and expand to show subfolders and vaults. Quick search, column sorting and pagination sit in a table whose header and footer stay fixed.
 - Nested folders with custom colors.
 - Archive and Trash (soft delete), with restore and delete forever.
-- Multi-select for bulk archive, trash, restore, delete and move to folder.
+- Multi-select for bulk archive, trash, restore, delete and move to folder (dropdown or drag and drop onto a folder).
 - Clone a vault in one click.
 - Password generator with length and character-set options and an "avoid ambiguous characters" switch.
 - The domain opens as a link in a new tab. Copied values are wiped from the clipboard after 30 seconds.
