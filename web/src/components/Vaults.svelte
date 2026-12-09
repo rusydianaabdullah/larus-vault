@@ -1,6 +1,6 @@
 <script>
   import { app, setVaultState, deleteVault, emptyTrash, toast, ask, bulkVaults } from '../lib/store.svelte.js'
-  import { childrenMap, folderPath } from '../lib/folders.js'
+  import { childrenMap, folderPath, flatTree } from '../lib/folders.js'
   import VaultDialog from './VaultDialog.svelte'
   import Generator from './Generator.svelte'
   import FolderIcon from './FolderIcon.svelte'
@@ -120,6 +120,17 @@
     selected = new Set()
   }
 
+  let moveTarget = $state('')
+  async function moveTo(value) {
+    moveTarget = ''
+    if (value === '') return
+    const folderId = value === 'root' ? null : Number(value)
+    const n = selectedIds.length
+    const where = folderId === null ? 'the top level' : `"${folderPath(app.folders, folderId)}"`
+    await act(() => bulkVaults(selectedIds, { folderId }), `Moved ${n} vaults to ${where}`)
+    selected = new Set()
+  }
+
   const pages = $derived(Math.max(1, Math.ceil(rows.length / pageSize)))
   const visibleRows = $derived(rows.slice((page - 1) * pageSize, page * pageSize))
   const vaultCount = $derived(rows.filter((r) => r.type === 'vault').length)
@@ -206,6 +217,13 @@
   <div class="bulkbar">
     <b>{selectedIds.length} selected</b>
     <span class="grow"></span>
+    {#if status !== 'trash'}
+      <select class="sm" title="Move selected vaults to a folder" bind:value={moveTarget} onchange={() => moveTo(moveTarget)}>
+        <option value="">📁 Move to folder…</option>
+        <option value="root">— none (top level) —</option>
+        {#each flatTree(app.folders) as { folder, depth } (folder.id)}<option value={String(folder.id)}>{'\u00a0\u00a0\u00a0'.repeat(depth)}{folder.name}</option>{/each}
+      </select>
+    {/if}
     {#if status === 'active'}
       <button class="btn sm" onclick={() => bulk('archive')}>⇩ Archive</button>
       <button class="btn sm danger" onclick={() => bulk('trash')}>🗑 Move to trash</button>

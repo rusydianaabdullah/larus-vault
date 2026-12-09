@@ -182,15 +182,30 @@ pub async fn vault_update(State(app): State<AppState>, u: User, Path(id): Path<i
 }
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct StateReq {
     archived: Option<bool>,
     trashed: Option<bool>,
+    /// Present (even as null) means "move to this folder"; null is the top level.
+    #[serde(default, deserialize_with = "present")]
+    folder_id: Option<Option<i64>>,
+}
+
+fn present<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Option<i64>>, D::Error> {
+    Option::deserialize(d).map(Some)
 }
 
 pub async fn vault_state(State(app): State<AppState>, u: User, Path(id): Path<i64>, body: Bytes) -> Res {
     let req: StateReq = parse(&body)?;
+    if let Some(f) = req.folder_id {
+        if !owns_folder(&app, u.id, f) {
+            return Err(err(StatusCode::BAD_REQUEST, "invalid folder"));
+        }
+    }
     let db = app.db();
+    if let Some(f) = req.folder_id {
+        db.execute("UPDATE vaults SET folder_id = ?1 WHERE id = ?2 AND user_id = ?3", params![f, id, u.id]).map_err(util::db_err)?;
+    }
     if let Some(a) = req.archived {
         db.execute("UPDATE vaults SET archived = ?1 WHERE id = ?2 AND user_id = ?3", params![a, id, u.id]).map_err(util::db_err)?;
     }
