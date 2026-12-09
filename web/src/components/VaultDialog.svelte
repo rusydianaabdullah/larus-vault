@@ -102,7 +102,7 @@
 
   <div>
     <div class="small muted" style="margin-bottom:4px">Additional items</div>
-    <table class="items">
+    <table class="items" class:editing>
       <thead><tr>{#if editing}<th style="width:22px"></th>{/if}<th style="width:24%">Label</th><th style="width:26%">Key</th><th>Value</th>{#if editing}<th style="width:34px"></th>{/if}</tr></thead>
       <tbody>
         {#each draft.items as item, i (i)}
@@ -118,18 +118,18 @@
           >
             {#if editing}
               <td class="handle" title="Drag to reorder" onpointerdown={() => (dragArmed = true)} onpointerup={() => (dragArmed = false)}>⠿</td>
-              <td><input bind:value={item.label} placeholder="label" /></td>
-              <td><input bind:value={item.key} placeholder="key" autocapitalize="off" /></td>
-              <td><SecretValue bind:value={item.value} editable ongenerate={() => (genFor = i)} /></td>
-              <td><button class="btn icon sm danger" title="Remove" onclick={() => draft.items.splice(i, 1)}>✕</button></td>
+              <td class="lbl"><input bind:value={item.label} placeholder="label" /></td>
+              <td class="key"><input bind:value={item.key} placeholder="key" autocapitalize="off" /></td>
+              <td class="val"><SecretValue bind:value={item.value} editable ongenerate={() => (genFor = i)} /></td>
+              <td class="rm"><button class="btn icon sm danger" title="Remove" onclick={() => draft.items.splice(i, 1)}>✕</button></td>
             {:else}
-              <td>{item.label}</td>
-              <td class="mono">{item.key}</td>
-              <td style="max-width:none"><SecretValue value={item.value} /></td>
+              <td class="lbl">{item.label}</td>
+              <td class="key mono">{item.key}</td>
+              <td class="val" style="max-width:none"><SecretValue value={item.value} /></td>
             {/if}
           </tr>
         {:else}
-          <tr><td colspan="5" class="muted">No items</td></tr>
+          <tr><td colspan="5" class="muted empty">No items</td></tr>
         {/each}
       </tbody>
     </table>
@@ -168,4 +168,23 @@
   .items .handle { cursor: grab; user-select: none; text-align: center; opacity: 0.6; }
   .items tr.dragging { opacity: 0.4; }
   .items tr.over td { box-shadow: inset 0 2px 0 var(--accent, #4c8bf5); }
+  .items td { overflow: visible; }
+
+  /* Phones: each item becomes a card so value buttons stay reachable. */
+  @media (max-width: 640px) {
+    .items, .items tbody { display: block; }
+    .items thead { display: none; }
+    .items tr {
+      display: grid; grid-template-columns: auto 1fr auto; gap: 4px 6px; align-items: center;
+      padding: 8px; margin-bottom: 6px; border: 1px solid var(--line); border-radius: 6px;
+    }
+    .items td { display: block; border: none; padding: 0; white-space: normal; max-width: none; min-width: 0; }
+    .items td.handle { grid-row: span 3; align-self: stretch; display: flex; align-items: center; touch-action: none; }
+    .items td.lbl, .items td.key, .items td.val { grid-column: 2; }
+    .items td.rm { grid-column: 3; grid-row: 1; }
+    .items:not(.editing) tr { grid-template-columns: 1fr; }
+    .items:not(.editing) td { grid-column: 1; }
+    .items td.lbl:not(:has(input)) { font-weight: 600; }
+    .items td.empty { grid-column: 1 / -1; }
+  }
 </style>
