@@ -163,12 +163,13 @@
 {/if}
 
 <style>
+  .items { table-layout: fixed; }
   .items th, .items td { padding: 3px 4px; max-width: none; }
   .items input { padding: 3px 6px; }
   .items .handle { cursor: grab; user-select: none; text-align: center; opacity: 0.6; }
   .items tr.dragging { opacity: 0.4; }
   .items tr.over td { box-shadow: inset 0 2px 0 var(--accent, #4c8bf5); }
-  .items td { overflow: visible; }
+  .items td { overflow: visible; white-space: normal; overflow-wrap: anywhere; vertical-align: middle; }
 
   /* Phones: each item becomes a card so value buttons stay reachable. */
   @media (max-width: 640px) {

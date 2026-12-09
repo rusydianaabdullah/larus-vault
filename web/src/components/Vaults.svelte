@@ -291,7 +291,7 @@
             <tr class="folder" class:over={dropTarget === row.f.id} onclick={() => toggle(row.f.id)}
               ondragover={(e) => overTarget(e, row.f.id)} ondragleave={(e) => !e.currentTarget.contains(e.relatedTarget) && dropTarget === row.f.id && (dropTarget = undefined)} ondrop={(e) => dropOn(e, row.f.id)}>
               <td class="sel"></td>
-              <td colspan={columns.length}>
+              <td colspan={columns.length} class="fill">
                 <span class="name" style="padding-left:{row.depth * 20}px">
                   <span class="chev" class:open={row.open}>▶</span>
                   <FolderIcon color={row.f.color} open={row.open} />
@@ -308,7 +308,7 @@
             <tr class:picked={selected.has(r.id)} class:dragging={dragIds?.includes(r.id)} draggable={status !== 'trash' && !searching}
               ondragstart={(e) => startDrag(e, r.id)} ondragend={endDrag} onclick={() => (open = app.vaults.find((v) => v.id === r.id))}>
               <td class="sel" onclick={(e) => e.stopPropagation()}><input type="checkbox" checked={selected.has(r.id)} onchange={() => toggleSel(r.id)} aria-label="Select {r.name}" /></td>
-              <td><span class="name" style="padding-left:{row.depth * 20 + (searching ? 0 : 18)}px">🔑 <span>{r.name}</span></span></td>
+              <td class="fill"><span class="name" style="padding-left:{row.depth * 20 + (searching ? 0 : 18)}px">🔑 <span>{r.name}</span></span></td>
               {#if searching}<td class="muted small">{r.folder}</td>{/if}
               <td class="hide-sm mono small">{r.username}</td>
               <td class="hide-sm">
@@ -355,7 +355,8 @@
 
 <style>
   .name { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
-  .name > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+  .name > :is(span:last-child, b) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .name > :not(:is(span:last-child, b)) { flex: none; }
   .chev { display: inline-block; width: 12px; font-size: 9px; color: var(--muted); transition: transform 0.12s; }
   .chev.open { transform: rotate(90deg); }
   tr.folder td { background: var(--panel); }
